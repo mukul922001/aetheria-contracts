@@ -1,0 +1,8 @@
+# Redocly lint configuration (used locally and in CI).
+extends:
+  - recommended
+rules:
+  # We intentionally document a localhost dev server and use a proprietary
+  # (non-SPDX) license, so relax these two stylistic rules.
+  no-server-example.com: off
+  info-license-strict: off

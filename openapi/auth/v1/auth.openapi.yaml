@@ -1,0 +1,193 @@
+openapi: 3.1.0
+info:
+  title: Aetheria Auth API
+  version: 1.0.0
+  description: >
+    Identity & authentication service for Aetheria. Registration issues no token;
+    login returns a signed RS256 JWT to be sent as `Authorization: Bearer <token>`.
+  license:
+    name: Proprietary
+servers:
+  - url: http://localhost:8081
+    description: Local development
+
+tags:
+  - name: Authentication
+    description: Register and log in.
+  - name: Users
+    description: Operations on the authenticated user.
+
+paths:
+  /api/v1/auth/register:
+    post:
+      operationId: registerUser
+      summary: Register a new user
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Authenticate and receive a JWT
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+  /api/v1/users/me:
+    get:
+      operationId: getCurrentUser
+      summary: Get the authenticated user's identity
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The caller's identity, read from their token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Role:
+      type: string
+      enum: [PLAYER, MODERATOR, ADMIN]
+
+    RegisterRequest:
+      type: object
+      required: [email, password, displayName]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        password:
+          type: string
+          minLength: 8
+          maxLength: 100
+          writeOnly: true
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 50
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          writeOnly: true
+
+    UserResponse:
+      type: object
+      required: [id, email, displayName, role, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        createdAt:
+          type: string
+          format: date-time
+
+    LoginResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken:
+          type: string
+          description: The signed JWT (RS256).
+        tokenType:
+          type: string
+          examples: [Bearer]
+        expiresIn:
+          type: integer
+          format: int64
+          description: Token lifetime in seconds.
+
+    MeResponse:
+      type: object
+      required: [id, email, roles]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/Role' }
+
+    ProblemDetail:
+      type: object
+      description: RFC 9457 problem details.
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+      additionalProperties: true
+
+  responses:
+    Problem:
+      description: An error, as RFC 9457 problem+json.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetail' }
+
+    ValidationProblem:
+      description: Request validation failed; `errors` maps field name to message.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetail'
+              - type: object
+                properties:
+                  errors:
+                    type: object
+                    additionalProperties: { type: string }

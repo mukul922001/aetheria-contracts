@@ -1,0 +1,10 @@
+# Generated code / build output (consumers generate into their OWN repos, not here)
+/generated/
+/dist/
+node_modules/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
